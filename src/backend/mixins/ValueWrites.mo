@@ -57,7 +57,6 @@ mixin (
           map_owner,
           map_name.inner,
           [(map_key.inner, null, #Created)],
-          Recording.liveness(encryptedMaps, msg.caller, map_owner, map_name.inner),
         );
         #Ok(null);
       };
@@ -71,7 +70,6 @@ mixin (
           map_owner,
           map_name.inner,
           [(map_key.inner, ?blob, #Edited)],
-          Recording.liveness(encryptedMaps, msg.caller, map_owner, map_name.inner),
         );
         #Ok(?{ inner = blob });
       };
@@ -96,7 +94,6 @@ mixin (
           map_owner,
           map_name.inner,
           [(map_key.inner, ?blob, #Deleted)],
-          Recording.liveness(encryptedMaps, msg.caller, map_owner, map_name.inner),
         );
         #Ok(?{ inner = blob });
       };
@@ -126,9 +123,6 @@ mixin (
             before,
             func((mapKey, value)) { (mapKey, ?value, #Deleted) },
           ),
-          // The map is empty now, so nothing is live. Reading it back through
-          // the library would say the same, at the cost of a second pass.
-          func(_ : Blob) : Bool { false },
         );
         #Ok(Array.map<Blob, Shared.ByteBuf>(keys, func(b : Blob) : Shared.ByteBuf { { inner = b } }));
       };

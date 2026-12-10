@@ -101,7 +101,7 @@ mixin (
                 // edit and the replaced version is kept. Restoring into an
                 // empty key supersedes nothing, and the event carries no value.
                 let kind = switch (superseded) { case (null) { #Restored }; case (?_) { #Edited } };
-                Recording.record(events, msg.caller, map_owner, map_name.inner, [(mapKey, superseded, kind)], isLive);
+                Recording.record(events, msg.caller, map_owner, map_name.inner, [(mapKey, superseded, kind)]);
                 #Ok();
               };
             };
@@ -164,8 +164,6 @@ mixin (
     map_key : Shared.ByteBuf,
   ) : async Shared.Result<Nat, Text> {
     if (Principal.compare(msg.caller, map_owner) != #equal) return #Err("unauthorized");
-    let (next, cleared) = History.dropHistory(events.log, map_owner, map_name.inner, map_key.inner);
-    events.log := next;
-    #Ok(cleared);
+    #Ok(History.dropHistory(events.log, map_owner, map_name.inner, map_key.inner));
   };
 };

@@ -16,7 +16,7 @@ module {
   ///
   /// `nextSeq` orders events canister-wide rather than per secret, so an audit
   /// log can be read across vaults in the order things actually happened.
-  public type EventsState = { var log : History.Store; var nextSeq : Nat64 };
+  public type EventsState = { log : History.Store; var nextSeq : Nat64 };
 
   /// The vaults this canister knows about itself: which principal owns which
   /// map, and the display name each carries.

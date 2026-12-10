@@ -41,49 +41,48 @@ module {
     func(mapKey : Blob) : Bool = keys.contains(mapKey);
   };
 
-  /// Append events, then reclaim this vault's expired groups.
-  ///
-  /// Reclamation is a side errand, not the guarantee: the read paths filter by
-  /// age, so an expired group is unreachable whether or not this has run. A
-  /// vault nobody writes to is reclaimed by {@link sweep} instead.
+  /// Append events. Reclaiming expired ones is the sweep's job, not the
+  /// write's: the write path used to purge its vault on every call, which meant
+  /// reading every value in the vault to decide liveness and rebuilding the
+  /// whole log — on every save.
   public func record(
     events : Types.EventsState,
     by : Principal,
     owner : Principal,
     mapName : Blob,
     entries : [(Blob, ?Blob, History.Kind)],
-    isLive : Blob -> Bool,
   ) {
     let at = now();
-    var next = events.log;
     for ((mapKey, value, kind) in entries.values()) {
-      next := History.append(next, (owner, mapName, mapKey, events.nextSeq), { value; at; by; kind });
+      History.append(events.log, (owner, mapName, mapKey, events.nextSeq), { value; at; by; kind });
       events.nextSeq += 1;
     };
-    events.log := History.purge(next, owner, mapName, isLive, at);
   };
 
-  /// Reclaim expired groups in the next `limit` vaults after `after`, and say
-  /// where to carry on. The daily timer's job; see {@link History.sweep}.
+  /// Reclaim up to `limit` secrets whose retention has run out, and say whether
+  /// more are due. The sweep timer's job; see {@link History.sweep}.
   ///
-  /// Liveness is read as the vault's **owner**, who can always read it — a
-  /// timer has no caller. A vault whose map is gone reads as nothing live,
-  /// which is right: its deletions are then judged by age alone.
+  /// Liveness is read per secret, as the vault's **owner**, who can always read
+  /// it — a timer has no caller. One lookup per due secret, not a read of the
+  /// vault. A vault whose map is gone reads as nothing live, which is right:
+  /// its deletions are then judged by age alone.
   public func sweep(
     encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
     events : Types.EventsState,
-    after : ?History.Vault,
     limit : Nat,
-  ) : ?History.Vault {
-    let (next, carryOn) = History.sweep(
+  ) : Bool {
+    let (_, more) = History.sweep(
       events.log,
-      after,
       limit,
-      func((owner, mapName) : History.Vault) : (Blob -> Bool) = liveness(encryptedMaps, owner, owner, mapName),
+      func((owner, mapName, mapKey) : History.Secret) : Bool {
+        switch (encryptedMaps.getEncryptedValue(owner, (owner, mapName), mapKey)) {
+          case (#ok(?_)) { true };
+          case (_) { false };
+        };
+      },
       now(),
     );
-    events.log := next;
-    carryOn;
+    more;
   };
 
   /// Fingerprint of what a trash listing would return.

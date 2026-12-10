@@ -75,7 +75,7 @@ actor PasswordManager {
   // never reach the actor.
 
   // The append-only event log and the sequence it hands out. See lib/Recording.
-  let events : Types.EventsState = { var log = History.empty(); var nextSeq = 0 };
+  let events : Types.EventsState = { log = History.empty(); var nextSeq = 0 };
 
   // Whether the low-balance warning is standing. See lib/Cycles.
   let health : Types.HealthState = { var warnedLowCycles = false };
@@ -125,13 +125,18 @@ actor PasswordManager {
   func watch() : async () { Cycles.watchdog(health) };
   transient let _watchdogTimer = Timer.recurringTimer<system>(#hours 1, watch);
 
-  // Daily: reclaim the expired history of vaults nobody writes to; the write
-  // path reclaims the rest. A fixed number of vaults per run keeps a tick clear
-  // of the instruction limit however many vaults there are, and the cursor is
-  // transient because starting over after an upgrade costs nothing — expired
-  // rows are unreachable whether or not they have been reclaimed. See
-  // lib/History.sweep.
-  transient var sweepAfter : ?History.Vault = null;
-  func sweep() : async () { sweepAfter := Recording.sweep(encryptedMaps, events, sweepAfter, 100) };
-  transient let _sweepTimer = Timer.recurringTimer<system>(#hours 24, sweep);
+  // Hourly: reclaim the history whose retention has run out. Driven by an
+  // index of expiry times, so a run touches only what is due and an empty run
+  // costs one lookup — which is what makes hourly affordable. A cap per run
+  // keeps one message clear of the instruction limit after a burst of
+  // deletions; when it is hit, the sweep schedules itself again at once, in a
+  // fresh message, until nothing due is left. Expired rows are unreachable
+  // whether or not they have been reclaimed, so nothing depends on the pace.
+  // See lib/History.sweep.
+  func sweep<system>() : async () {
+    if (Recording.sweep(encryptedMaps, events, 1_000)) {
+      ignore Timer.setTimer<system>(#seconds 0, sweep);
+    };
+  };
+  transient let _sweepTimer = Timer.recurringTimer<system>(#hours 1, sweep);
 };

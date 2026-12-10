@@ -89,11 +89,17 @@ does; this is the reasoning behind it, for anyone changing the code.
   so pruning cannot launder the record. Time is the only other remover.
 - **Expiry is enforced on read, reclamation is separate.** A deleted secret and
   its history are *unreachable* 90 days on, always, since the read paths filter
-  by age — no timer has to have run. The bytes are reclaimed on the next write
-  to **that vault**, and for vaults nobody writes to by a daily sweep on a timer
-  (#80). Both need to know which secrets are still live, which is the
-  encrypted-maps state, so the sweep reads each vault's values as its owner and
-  visits a fixed number of vaults per run.
+  by age — no timer has to have run. The bytes are reclaimed by an hourly sweep
+  (#80), driven by an index of when each deletion expires: a run touches only
+  what is due, never re-checks what an earlier run handled, and costs one
+  lookup when nothing is due. Each due secret is re-checked before anything is
+  removed — restored since, deleted again, or holding a value again — so a
+  stale index entry reclaims nothing. Writes no longer reclaim anything, which
+  spared every save a read of the whole vault.
+- **The log is a B-tree keyed `(owner, mapName, mapKey, seq)`** (`mo:core/Map`),
+  so one secret's or one vault's rows are a contiguous range. Reading the trash,
+  a history or a vault's keys costs the rows it returns, not a scan of every
+  user's events.
 
 ## What persists in the browser, and for how long
 

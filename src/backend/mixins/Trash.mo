@@ -30,7 +30,7 @@ mixin (
   // Nothing is re-encrypted and no client is involved.
   //
   // Expiry is enforced on read (see lib/Trash), so an expired entry is
-  // unreachable whether or not anything has purged it.
+  // unreachable whether or not the sweep has reclaimed it.
 
   /// What is recoverable in one vault, with each item's ciphertext so a client
   /// can show what it was rather than only when it went. This is user-initiated
@@ -117,7 +117,7 @@ mixin (
         };
       };
     };
-    Recording.record(events, msg.caller, map_owner, map_name.inner, pending, isLive);
+    Recording.record(events, msg.caller, map_owner, map_name.inner, pending);
     #Ok(restored);
   };
 
@@ -141,13 +141,11 @@ mixin (
   /// touching the version events.log of secrets that are still there.
   public shared (msg) func discard_trash(map_owner : Principal, map_name : Shared.ByteBuf) : async Shared.Result<Nat, Text> {
     if (Principal.compare(msg.caller, map_owner) != #equal) return #Err("unauthorized");
-    let (next, dropped) = History.discardTrash(
+    #Ok(History.discardTrash(
       events.log,
       map_owner,
       map_name.inner,
       Recording.liveness(encryptedMaps, msg.caller, map_owner, map_name.inner),
-    );
-    events.log := next;
-    #Ok(dropped);
+    ));
   };
 };

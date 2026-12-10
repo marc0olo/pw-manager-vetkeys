@@ -278,8 +278,7 @@ mixin (
 
     // Everything, not just the trash: nothing should survive a vault that is
     // gone, and events left behind would sit under a name no listing returns.
-    let (next, _) = History.discardVault(events.log, msg.caller, mapName);
-    events.log := next;
+    ignore History.discardVault(events.log, msg.caller, mapName);
 
     let remaining = mine.remove(Blob.compare, mapName);
     vaults.owned := if (Map.isEmpty(remaining)) {

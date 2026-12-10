@@ -39,7 +39,7 @@ Rules from there that bite agents in particular:
 
 ## Timers
 
-Both timers (hourly watchdog, daily history sweep) are armed in `main.mo` by a
+Both timers (watchdog and history sweep, both hourly) are armed in `main.mo` by a
 `transient let`, an actor initialization expression, which re-arms them on
 install and on every upgrade (#68, #80). Add a new timer the same way. Do **not**
 use `system func postupgrade` (deprecated in moc 1.16, M0270), and do not
