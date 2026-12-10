@@ -162,5 +162,6 @@ This project was built with AI coding agents as a real-world testbed for the
 [`encrypted-maps`](https://github.com/dfinity/icskills/blob/main/skills/encrypted-maps/SKILL.md)
 and [`vetkeys`](https://github.com/dfinity/icskills/blob/main/skills/vetkeys/SKILL.md)
 agent skills and the [vetKeys libraries](https://github.com/dfinity/vetkeys)
-behind them — to stress-test both and improve them. The rough edges found along the way are
-filed upstream and tracked in [docs/upstream.md](docs/upstream.md).
+behind them — to stress-test both and improve them. The rough edges found
+along the way are filed upstream and tracked in
+[docs/upstream.md](docs/upstream.md).
