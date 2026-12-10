@@ -22,6 +22,15 @@ let onlyLive = func(live : Text) : Blob -> Bool {
   func(k : Blob) : Bool { Blob.compare(k, key live) == #equal };
 };
 
+// The sweep's work budget, as a count: `budget n` lets it carry on past the
+// first secret `n` more times. The canister answers from the instruction
+// counter instead, which a test has no use for.
+let always = func() : Bool = true;
+let budget = func(n : Nat) : () -> Bool {
+  var left = n;
+  func() : Bool { if (left == 0) false else { left -= 1; true } };
+};
+
 var seq : Nat64 = 0;
 let add = func(store : History.Store, mapName : Blob, k : Text, v : ?Text, at : Nat64, by : Principal, kind : History.Kind) : History.Store {
   let entry = {
@@ -209,7 +218,7 @@ do {
   store := add(store, vault, "k1", ?"x", T0, alice, #Deleted);
   let late = T0 + 2 * History.RETENTION_NS;
   let before = History.trash(store, alice, vault, nothingLive, late).size();
-  ignore History.sweep(store, 10, func(_ : History.Secret) : Bool = false, late);
+  ignore History.sweep(store, always, func(_ : History.Secret) : Bool = false, late);
   assert History.trash(store, alice, vault, nothingLive, late).size() == before;
 };
 
@@ -252,7 +261,7 @@ do {
   store := add(store, vault, "recent", ?"v", T0 + History.RETENTION_NS, alice, #Deleted);
   let late = T0 + History.RETENTION_NS + 1;
 
-  let (reclaimed, more) = History.sweep(store, 10, func(_ : History.Secret) : Bool = false, late);
+  let (reclaimed, more) = History.sweep(store, always, func(_ : History.Secret) : Bool = false, late);
   assert reclaimed == 1;
   assert not more;
   assert History.forKey(store, alice, vault, key "gone").size() == 0;
@@ -266,7 +275,7 @@ do {
   var store = History.empty();
   store := add(store, vault, "k1", ?"v1", T0, alice, #Edited);
   store := add(store, vault, "k1", ?"v2", T0 + 1, alice, #Deleted);
-  let (reclaimed, _) = History.sweep(store, 10, func(_ : History.Secret) : Bool = false, T0 + 1 + History.RETENTION_NS);
+  let (reclaimed, _) = History.sweep(store, always, func(_ : History.Secret) : Bool = false, T0 + 1 + History.RETENTION_NS);
   assert reclaimed == 2;
   assert History.forKey(store, alice, vault, key "k1").size() == 0;
 };
@@ -283,32 +292,48 @@ do {
   let counting = func(_ : History.Secret) : Bool { asked += 1; false };
   let late = T0 + History.RETENTION_NS;
 
-  ignore History.sweep(store, 10, counting, late);
+  ignore History.sweep(store, always, counting, late);
   assert asked == 1;
-  ignore History.sweep(store, 10, counting, late);
+  ignore History.sweep(store, always, counting, late);
   assert asked == 1;
 };
 
 do {
-  // Bounded per run, and the rest is reported rather than dropped.
+  // Bounded by `canContinue`, asked before every secret after the first; the
+  // rest is reported rather than dropped, and the next run picks it up.
   var store = History.empty();
   for (k in ["a", "b", "c"].values()) { store := add(store, vault, k, ?"v", T0, alice, #Deleted) };
   let late = T0 + History.RETENTION_NS;
   let nobody = func(_ : History.Secret) : Bool = false;
 
-  let (first, more) = History.sweep(store, 2, nobody, late);
+  let (first, more) = History.sweep(store, budget 1, nobody, late);
   assert first == 2;
   assert more;
-  let (second, done) = History.sweep(store, 2, nobody, late);
+  let (second, stillMore) = History.sweep(store, budget 1, nobody, late);
   assert second == 1;
-  assert not done;
+  assert not stillMore;
   assert History.keysIn(store, alice, vault).size() == 0;
+};
 
-  // A limit of zero reclaims nothing, and says there is work waiting.
-  store := add(store, vault, "d", ?"v", T0, alice, #Deleted);
-  let (none, waiting) = History.sweep(store, 0, nobody, late);
-  assert none == 0;
-  assert waiting;
+do {
+  // Every run makes progress: with no budget at all, the first due secret is
+  // still handled. Otherwise a run that stops before its first secret would be
+  // rescheduled forever without moving.
+  var store = History.empty();
+  for (k in ["a", "b"].values()) { store := add(store, vault, k, ?"v", T0, alice, #Deleted) };
+  let (reclaimed, more) = History.sweep(store, budget 0, func(_ : History.Secret) : Bool = false, T0 + History.RETENTION_NS);
+  assert reclaimed == 1;
+  assert more;
+};
+
+do {
+  // The budget is not asked when nothing is due, so an empty run cannot report
+  // work it does not have.
+  var store = History.empty();
+  store := add(store, vault, "k", ?"v", T0, alice, #Deleted);
+  let (reclaimed, more) = History.sweep(store, budget 0, func(_ : History.Secret) : Bool = false, T0);
+  assert reclaimed == 0;
+  assert not more;
 };
 
 do {
@@ -318,7 +343,7 @@ do {
   var store = History.empty();
   store := add(store, vault, "k1", ?"v1", T0, alice, #Deleted);
   store := add(store, vault, "k1", null, T0 + 1, alice, #Restored);
-  let (reclaimed, _) = History.sweep(store, 10, func(_ : History.Secret) : Bool = false, T0 + 10 * History.RETENTION_NS);
+  let (reclaimed, _) = History.sweep(store, always, func(_ : History.Secret) : Bool = false, T0 + 10 * History.RETENTION_NS);
   assert reclaimed == 0;
   assert History.forKey(store, alice, vault, key "k1").size() == 2;
 };
@@ -332,9 +357,9 @@ do {
   store := add(store, vault, "k1", ?"v1", T0 + History.RETENTION_NS, alice, #Deleted);
   let nobody = func(_ : History.Secret) : Bool = false;
 
-  let (early, _) = History.sweep(store, 10, nobody, T0 + History.RETENTION_NS + 1);
+  let (early, _) = History.sweep(store, always, nobody, T0 + History.RETENTION_NS + 1);
   assert early == 0;
-  let (onTime, _) = History.sweep(store, 10, nobody, T0 + 2 * History.RETENTION_NS);
+  let (onTime, _) = History.sweep(store, always, nobody, T0 + 2 * History.RETENTION_NS);
   assert onTime == 3;
 };
 
@@ -343,7 +368,7 @@ do {
   // history, whatever the index says.
   var store = History.empty();
   store := add(store, vault, "k1", ?"v", T0, bob, #Deleted);
-  let (reclaimed, _) = History.sweep(store, 10, func(_ : History.Secret) : Bool = true, T0 + 10 * History.RETENTION_NS);
+  let (reclaimed, _) = History.sweep(store, always, func(_ : History.Secret) : Bool = true, T0 + 10 * History.RETENTION_NS);
   assert reclaimed == 0;
   assert History.forKey(store, alice, vault, key "k1").size() == 1;
 };

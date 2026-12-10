@@ -302,8 +302,8 @@ module {
     cleared;
   };
 
-  /// Reclaim the secrets whose retention has run out by `now`, at most `limit`
-  /// of them, and say whether more are due.
+  /// Reclaim the secrets whose retention has run out by `now`, for as long as
+  /// `canContinue` allows, and say whether more are due.
   ///
   /// Storage reclamation only — correctness does not depend on this having
   /// run, because {@link trash} and {@link forKey}'s callers filter by age too.
@@ -318,21 +318,35 @@ module {
   /// since, deleted again (a later entry covers that), or already discarded.
   /// `isLive` asks the library whether the key holds a value, which a stale
   /// deletion clock must never override.
-  public func sweep(store : Store, limit : Nat, isLive : Secret -> Bool, now : Nat64) : (reclaimed : Nat, more : Bool) {
+  ///
+  /// **Bounded by work, not by a count.** `canContinue` is asked before every
+  /// secret after the first; the canister answers it from the instruction
+  /// counter. A count of secrets would not bound anything, since a secret's
+  /// version count is not bounded — and a run that traps at the instruction
+  /// limit rolls back whole, index included, so the next run would meet the
+  /// same secrets and trap again, silently, forever. The first secret is always
+  /// handled, so every run makes progress; only a single secret too large for
+  /// one message on its own could still stall it.
+  ///
+  /// Rows are removed as each secret is decided, so the work the counter sees
+  /// includes them. Index entries are removed after the walk, because a map
+  /// must not change under its own iterator.
+  public func sweep(store : Store, canContinue : () -> Bool, isLive : Secret -> Bool, now : Nat64) : (reclaimed : Nat, more : Bool) {
     let handled = List.empty<Due>();
-    let doomed = List.empty<Key>();
+    var reclaimed = 0;
     var more = false;
     label walk for ((due, _) in store.due.entries()) {
       if (due.0 > now) break walk;
-      if (handled.size() == limit) { more := true; break walk };
+      if (not handled.isEmpty() and not canContinue()) { more := true; break walk };
       handled.add(due);
       let (_, owner, mapName, mapKey) = due;
       let rows = forKey(store, owner, mapName, mapKey);
       if (rows.size() > 0 and groupExpired(rows, isLive((owner, mapName, mapKey)), now)) {
-        for ((seq, _) in rows.values()) doomed.add((owner, mapName, mapKey, seq));
+        for ((seq, _) in rows.values()) store.log.remove(compareKeys, (owner, mapName, mapKey, seq));
+        reclaimed += rows.size();
       };
     };
     for (due in handled.values()) { store.due.remove(compareDue, due) };
-    (removeAll(store, doomed.toArray()), more);
+    (reclaimed, more);
   };
 };

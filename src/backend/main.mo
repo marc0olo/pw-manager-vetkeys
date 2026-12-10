@@ -127,14 +127,14 @@ actor PasswordManager {
 
   // Hourly: reclaim the history whose retention has run out. Driven by an
   // index of expiry times, so a run touches only what is due and an empty run
-  // costs one lookup — which is what makes hourly affordable. A cap per run
-  // keeps one message clear of the instruction limit after a burst of
-  // deletions; when it is hit, the sweep schedules itself again at once, in a
-  // fresh message, until nothing due is left. Expired rows are unreachable
+  // costs one lookup — which is what makes hourly affordable. An instruction
+  // budget per run keeps one message clear of the limit after a burst of
+  // deletions; when it is spent, the sweep schedules itself again at once, in
+  // a fresh message, until nothing due is left. Expired rows are unreachable
   // whether or not they have been reclaimed, so nothing depends on the pace.
   // See lib/History.sweep.
   func sweep<system>() : async () {
-    if (Recording.sweep(encryptedMaps, events, 1_000)) {
+    if (Recording.sweep(encryptedMaps, events)) {
       ignore Timer.setTimer<system>(#seconds 0, sweep);
     };
   };

@@ -4,6 +4,9 @@ import Array "mo:core/Array";
 import Blob "mo:core/Blob";
 import Nat64 "mo:core/Nat64";
 import Time "mo:core/Time";
+// `mo:core` exposes the instruction counter only through `countInstructions`,
+// which measures a closure rather than the message so far.
+import Prim "mo:⛔";
 import Digest "Digest";
 import History "History";
 import Types "../types";
@@ -14,6 +17,12 @@ import Types "../types";
 /// about liveness — it belongs to no single group, and a group may not hold the
 /// sequence counter it advances.
 module {
+  /// Instructions one sweep message may spend before it stops and hands the
+  /// rest to a fresh message. A quarter of the 40 B a timer-driven message may
+  /// use, leaving room for the secret in hand when the budget runs out and for
+  /// removing the handled index entries after it.
+  public let SWEEP_BUDGET : Nat64 = 10_000_000_000;
+
   public func now() : Nat64 = Nat64.fromIntWrap(Time.now());
 
   /// Which map keys currently hold a value, as a predicate.
@@ -59,8 +68,9 @@ module {
     };
   };
 
-  /// Reclaim up to `limit` secrets whose retention has run out, and say whether
-  /// more are due. The sweep timer's job; see {@link History.sweep}.
+  /// Reclaim secrets whose retention has run out until the instruction budget
+  /// is spent, and say whether more are due. The sweep timer's job; see
+  /// {@link History.sweep}.
   ///
   /// Liveness is read per secret, as the vault's **owner**, who can always read
   /// it — a timer has no caller. One lookup per due secret, not a read of the
@@ -69,11 +79,10 @@ module {
   public func sweep(
     encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
     events : Types.EventsState,
-    limit : Nat,
   ) : Bool {
     let (_, more) = History.sweep(
       events.log,
-      limit,
+      func() : Bool = Prim.performanceCounter(0) < SWEEP_BUDGET,
       func((owner, mapName, mapKey) : History.Secret) : Bool {
         switch (encryptedMaps.getEncryptedValue(owner, (owner, mapName), mapKey)) {
           case (#ok(?_)) { true };
