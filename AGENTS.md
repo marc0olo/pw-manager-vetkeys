@@ -15,6 +15,28 @@ https://skills.internetcomputer.org/llms.txt instead.
 How skills are managed here, and why: https://github.com/dfinity/icp-cli-templates/blob/main/AGENT_SKILLS.md
 <!-- ic-skills:managed:end -->
 
+## Project docs
+
+`README.md` is for someone meeting the project: what it is and how to run it.
+The reasoning lives in `docs/` — read the relevant file before changing
+behaviour it explains:
+
+- `docs/design.md` — why the app behaves as it does: sessions and locking, key
+  caching, sharing, history, Internet Identity, backend composition.
+- `docs/operations.md` — every check, what the replica checks cost in cycles,
+  `IC0406`, and when a deploy may reinstall.
+- `docs/upstream.md` — the dfinity/vetkeys issues this app works around.
+
+Rules from there that bite agents in particular:
+
+- **Run `npm run bindings` after changing the backend's interface.** The binding
+  is committed; `npm run check-bindings` fails on a stale one.
+- **Never answer `Candid compatibility check failed` with `--mode reinstall`**
+  without checking the stable signature first — a reinstall drops every secret.
+- **Never put a closing keyword before an issue reference in a PR title or
+  body**, not even negated or in the past tense. It has closed
+  dfinity/vetkeys#438 by accident twice.
+
 ## Upgrading `ic-vetkeys`
 
 The canister relies on behaviour of the Motoko `ic-vetkeys` library that its
