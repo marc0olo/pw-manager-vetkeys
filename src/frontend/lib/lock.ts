@@ -23,8 +23,8 @@ export interface LockSteps {
  *
  * 1. **Reset the UI first.** Everything after this awaits, and a save landing
  *    mid-teardown would re-create the key store after it was deleted — with the
- *    recorded principal already gone, Firefox (no `indexedDB.databases()`) could
- *    not find the orphan later.
+ *    recorded principal already gone, a browser without `indexedDB.databases()`
+ *    could not find the orphan later.
  * 2. Stop the session's listeners and idle poll, so a locked tab stops looking
  *    alive to the next page load.
  * 3. Tell other tabs — unless this lock *came* from another tab, which would
