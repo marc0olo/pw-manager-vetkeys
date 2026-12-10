@@ -37,6 +37,18 @@ Rules from there that bite agents in particular:
   body**, not even negated or in the past tense. It has closed
   dfinity/vetkeys#438 by accident twice.
 
+## Timers
+
+Both timers (watchdog and history sweep, both hourly) are armed in `main.mo` by a
+`transient let`, an actor initialization expression, which re-arms them on
+install and on every upgrade (#68, #80). Add a new timer the same way. Do **not**
+use `system func postupgrade` (deprecated in moc 1.16, M0270), and do not
+persist timer ids: a timer never survives an upgrade.
+
+A timer only ever reclaims or reports. Anything users rely on — expiry, access —
+is enforced on the read or write path, so it holds when a tick is late, skipped,
+or lost to an upgrade.
+
 ## Upgrading `ic-vetkeys`
 
 The canister relies on behaviour of the Motoko `ic-vetkeys` library that its

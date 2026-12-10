@@ -6,7 +6,6 @@ import Nat64 "mo:core/Nat64";
 import Principal "mo:core/Principal";
 import Shared "../lib/vetkeys/Types";
 import Access "../lib/Access";
-import Cycles "../lib/Cycles";
 import History "../lib/History";
 import Recording "../lib/Recording";
 import Types "../types";
@@ -21,7 +20,6 @@ import Types "../types";
 mixin (
   encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
   events : Types.EventsState,
-  health : Types.HealthState,
 ) {
   // Trash
   //
@@ -32,7 +30,7 @@ mixin (
   // Nothing is re-encrypted and no client is involved.
   //
   // Expiry is enforced on read (see lib/Trash), so an expired entry is
-  // unreachable whether or not anything has purged it.
+  // unreachable whether or not the sweep has reclaimed it.
 
   /// What is recoverable in one vault, with each item's ciphertext so a client
   /// can show what it was rather than only when it went. This is user-initiated
@@ -100,7 +98,6 @@ mixin (
   /// insert overwriting the last — silent loss inside a recovery operation.
   /// `History.trash` already yields one row per key, which is that row.
   public shared (msg) func restore_trashed_values(map_owner : Principal, map_name : Shared.ByteBuf) : async Shared.Result<Nat, Text> {
-    Cycles.watchdog(health);
     let at = Recording.now();
     let isLive = Recording.liveness(encryptedMaps, msg.caller, map_owner, map_name.inner);
     var restored = 0;
@@ -120,7 +117,7 @@ mixin (
         };
       };
     };
-    Recording.record(events, msg.caller, map_owner, map_name.inner, pending, isLive);
+    Recording.record(events, msg.caller, map_owner, map_name.inner, pending);
     #Ok(restored);
   };
 
@@ -143,15 +140,12 @@ mixin (
   /// Scoped to secrets with no live value, so it empties the trash without
   /// touching the version events.log of secrets that are still there.
   public shared (msg) func discard_trash(map_owner : Principal, map_name : Shared.ByteBuf) : async Shared.Result<Nat, Text> {
-    Cycles.watchdog(health);
     if (Principal.compare(msg.caller, map_owner) != #equal) return #Err("unauthorized");
-    let (next, dropped) = History.discardTrash(
+    #Ok(History.discardTrash(
       events.log,
       map_owner,
       map_name.inner,
       Recording.liveness(encryptedMaps, msg.caller, map_owner, map_name.inner),
-    );
-    events.log := next;
-    #Ok(dropped);
+    ));
   };
 };

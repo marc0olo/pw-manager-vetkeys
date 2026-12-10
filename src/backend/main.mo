@@ -8,6 +8,9 @@ import Types "types";
 import Runtime "mo:core/Runtime";
 import Map "mo:core/pure/Map";
 import History "lib/History";
+import Cycles "lib/Cycles";
+import Recording "lib/Recording";
+import Timer "mo:core/Timer";
 import HealthMixin "mixins/Health";
 import ValueWritesMixin "mixins/ValueWrites";
 import AccessControlWritesMixin "mixins/AccessControlWrites";
@@ -72,7 +75,7 @@ actor PasswordManager {
   // never reach the actor.
 
   // The append-only event log and the sequence it hands out. See lib/Recording.
-  let events : Types.EventsState = { var log = History.empty(); var nextSeq = 0 };
+  let events : Types.EventsState = { log = History.empty(); var nextSeq = 0 };
 
   // Whether the low-balance warning is standing. See lib/Cycles.
   let health : Types.HealthState = { var warnedLowCycles = false };
@@ -94,10 +97,46 @@ actor PasswordManager {
   // This application's own groups
   // ---------------------------------------------------------------------------
 
-  include ValueWritesMixin(encryptedMaps, events, vaults, health);
-  include AccessControlWritesMixin(encryptedMaps, vaults, health);
-  include TrashMixin(encryptedMaps, events, health);
-  include HistoryMixin(encryptedMaps, events, health);
-  include VaultsMixin(encryptedMaps, encryptedMapsState, events, vaults, health);
+  include ValueWritesMixin(encryptedMaps, events, vaults);
+  include AccessControlWritesMixin(encryptedMaps, vaults);
+  include TrashMixin(encryptedMaps, events);
+  include HistoryMixin(encryptedMaps, events);
+  include VaultsMixin(encryptedMaps, encryptedMapsState, events, vaults);
   include HealthMixin(encryptedMaps, vaults);
+
+  // ---------------------------------------------------------------------------
+  // Timers (#80)
+  // ---------------------------------------------------------------------------
+
+  // Timers are not persisted across upgrades. Each is armed by a `transient let`
+  // here, an actor initialization expression, which runs on install and on every
+  // upgrade — measured in #68, with no duplicates accumulating. No `postupgrade`:
+  // moc 1.16 deprecates it (M0270), and nothing here needs it. The ids are
+  // transient for the same reason: the timer they named died with the upgrade,
+  // so there is nothing to persist or cancel.
+  //
+  // Two timers rather than one with a tick counter, so changing one cadence
+  // cannot silently change the other.
+
+  // Hourly: warn the operator while derivation still works. Not on the update
+  // path, where it used to be: a session that only opens vaults never wrote, and
+  // `get_encrypted_vetkey` — the call that fails — is the library's, so it
+  // could not be wrapped. See lib/Cycles.
+  func watch() : async () { Cycles.watchdog(health) };
+  transient let _watchdogTimer = Timer.recurringTimer<system>(#hours 1, watch);
+
+  // Hourly: reclaim the history whose retention has run out. Driven by an
+  // index of expiry times, so a run touches only what is due and an empty run
+  // costs one lookup — which is what makes hourly affordable. An instruction
+  // budget per run keeps one message clear of the limit after a burst of
+  // deletions; when it is spent, the sweep schedules itself again at once, in
+  // a fresh message, until nothing due is left. Expired rows are unreachable
+  // whether or not they have been reclaimed, so nothing depends on the pace.
+  // See lib/History.sweep.
+  func sweep<system>() : async () {
+    if (Recording.sweep(encryptedMaps, events)) {
+      ignore Timer.setTimer<system>(#seconds 0, sweep);
+    };
+  };
+  transient let _sweepTimer = Timer.recurringTimer<system>(#hours 1, sweep);
 };

@@ -87,6 +87,22 @@ does; this is the reasoning behind it, for anyone changing the code.
   Removing is the owner's — **Empty trash** makes deletions unrecoverable, and
   dropping a secret's history clears the ciphertext while keeping the events,
   so pruning cannot launder the record. Time is the only other remover.
+- **Expiry is enforced on read, reclamation is separate.** A deleted secret and
+  its history are *unreachable* 90 days on, always, since the read paths filter
+  by age — no timer has to have run. Then the whole group goes: every version,
+  and every event's who, when and kind with it, so nothing about the secret
+  stays on the canister. A live secret's history never expires, and dropping
+  it keeps the events. The bytes are reclaimed by an hourly sweep
+  (#80), driven by an index of when each deletion expires: a run touches only
+  what is due, never re-checks what an earlier run handled, and costs one
+  lookup when nothing is due. Each due secret is re-checked before anything is
+  removed — restored since, deleted again, or holding a value again — so a
+  stale index entry reclaims nothing. Writes no longer reclaim anything, which
+  spared every save a read of the whole vault.
+- **The log is a B-tree keyed `(owner, mapName, mapKey, seq)`** (`mo:core/Map`),
+  so one secret's or one vault's rows are a contiguous range. Reading the trash,
+  a history or a vault's keys costs the rows it returns, not a scan of every
+  user's events.
 
 ## What persists in the browser, and for how long
 

@@ -1,8 +1,12 @@
 // Version: 1.0.0
 type AccessRights__352367787 = {#Read; #ReadWrite; #ReadWriteManage};
+type Data__265875254<K, V> = {var count : Nat__58649523; kvs : [var ?(K, V)]};
+type Due__397377259 = (Nat64, Principal, Blob, Blob);
 type EncryptedMapValue__709694351 = Blob;
 type Entry__79086314 =
   {at : Nat64; by : Principal; kind : Kind__404514054; value : ?Blob};
+type Internal__161573640<K, V> =
+  {children : [var ?Node__430031793<K, V>]; data : Data__265875254<K, V>};
 type KeyId__597269483 = (Owner__935355819, KeyName__1030342364);
 type KeyManagerState__237477148<T> =
   {
@@ -14,16 +18,27 @@ type KeyManagerState__237477148<T> =
 type KeyName__1030342364 = Blob;
 type Key__334261616 = (Principal, Blob, Blob, Nat64);
 type Kind__404514054 = {#Created; #Deleted; #Edited; #Restored};
+type Leaf__1045638083<K, V> = {data : Data__265875254<K, V>};
 type MapId__490225076 = KeyId__597269483;
 type MapKey__37926915 = Blob;
+type Map__13625999<K, V> =
+  {var root : Node__430031793<K, V>; var size : Nat__58649523};
+type Map__386906547<K, V> = Map__670138087<K, V>;
 type Map__442488879<K, V> = Map__626427134<K, V>;
 type Map__626427134<K, V> =
   {root : Tree__430834836<K, V>; size : Nat__58649523};
+type Map__670138087<K, V> = Map__13625999<K, V>;
 type Map__86905547<K, V> = Map__442488879<K, V>;
 type Nat__58649523 = Nat__920180692;
 type Nat__920180692 = Nat;
+type Node__430031793<K, V> =
+  {#internal : Internal__161573640<K, V>; #leaf : Leaf__1045638083<K, V>};
 type Owner__935355819 = Principal;
-type Store__567524525 = Map__86905547<Key__334261616, Entry__79086314>;
+type Store__567524525 =
+  {
+    due : Map__386906547<Due__397377259, ()>;
+    log : Map__386906547<Key__334261616, Entry__79086314>
+  };
 type Tree__430834836<K, V> =
   {
     #black : (Tree__430834836<K, V>, K, V, Tree__430834836<K, V>);
@@ -40,7 +55,7 @@ actor {
                        EncryptedMapValue__709694351>;
       var mapKeys : Map__86905547<MapId__490225076, [MapKey__37926915]>
     };
-  stable events : {var log : Store__567524525; var nextSeq : Nat64};
+  stable events : {log : Store__567524525; var nextSeq : Nat64};
   stable health : {var warnedLowCycles : Bool};
   stable vaults :
     {

@@ -4,7 +4,6 @@ import Blob "mo:core/Blob";
 import Map "mo:core/pure/Map";
 import Principal "mo:core/Principal";
 import Shared "../lib/vetkeys/Types";
-import Cycles "../lib/Cycles";
 import Vaults "../lib/Vaults";
 import Types "../types";
 
@@ -33,7 +32,6 @@ import Types "../types";
 mixin (
   encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
   vaults : Types.VaultsState,
-  health : Types.HealthState,
 ) {
   /// The refusal for an ACL change that targets the owner.
   ///
@@ -54,8 +52,6 @@ mixin (
     user : Principal,
     access_rights : VetKeys.AccessRights,
   ) : async Shared.Result<?VetKeys.AccessRights, Text> {
-    Cycles.watchdog(health);
-
     // Share-before-create is not a flow this app offers, so allowing it is
     // surface with no user behind it. Keyed on `map_owner` for the same reason
     // the value write is: rights are granted over their vault, not the
@@ -76,7 +72,6 @@ mixin (
     map_name : Shared.ByteBuf,
     user : Principal,
   ) : async Shared.Result<?VetKeys.AccessRights, Text> {
-    Cycles.watchdog(health);
     // Refused rather than answered with nothing removed, which is what the
     // library says — the same answer as for a principal never granted
     // anything, so "the owner is protected" was indistinguishable from "that

@@ -10,7 +10,6 @@ import Principal "mo:core/Principal";
 import Text "mo:core/Text";
 import Shared "../lib/vetkeys/Types";
 import Access "../lib/Access";
-import Cycles "../lib/Cycles";
 import Digest "../lib/Digest";
 import History "../lib/History";
 import Recording "../lib/Recording";
@@ -26,13 +25,12 @@ import Types "../types";
 ///
 /// Takes the state, not the whole actor: the library instance for reads, the
 /// event log because deleting a vault drops its history and the poll reports
-/// its trash, the registry it owns, and the watchdog flag.
+/// its trash, and the registry it owns.
 mixin (
   encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
   encryptedMapsState : EncryptedMaps.EncryptedMapsState<VetKeys.AccessRights>,
   events : Types.EventsState,
   vaults : Types.VaultsState,
-  health : Types.HealthState,
 ) {
   // Vault summaries for the poll
   //
@@ -185,7 +183,6 @@ mixin (
     map_name : Shared.ByteBuf,
     display_name : Text,
   ) : async Shared.Result<(), Text> {
-    Cycles.watchdog(health);
     if (Principal.isAnonymous(msg.caller)) {
       return #Err("Sign in to create a vault.");
     };
@@ -248,7 +245,6 @@ mixin (
     // Reuse of a deleted vault's name is unlikely rather than prevented:
     // vaults created through this app get a random map name (#13). The
     // docstring must not promise erasure on the strength of that.
-    Cycles.watchdog(health);
     if (Principal.isAnonymous(msg.caller)) return #Err("unauthorized");
     let mapName = map_name.inner;
     let id = (msg.caller, mapName);
@@ -282,8 +278,7 @@ mixin (
 
     // Everything, not just the trash: nothing should survive a vault that is
     // gone, and events left behind would sit under a name no listing returns.
-    let (next, _) = History.discardVault(events.log, msg.caller, mapName);
-    events.log := next;
+    ignore History.discardVault(events.log, msg.caller, mapName);
 
     let remaining = mine.remove(Blob.compare, mapName);
     vaults.owned := if (Map.isEmpty(remaining)) {
@@ -323,7 +318,6 @@ mixin (
   /// vault for everyone would be a surprise, and this makes it unrepresentable
   /// rather than merely checked.
   public shared (msg) func set_vault_name(map_name : Shared.ByteBuf, display_name : Text) : async Shared.Result<(), Text> {
-    Cycles.watchdog(health);
     // Nothing an anonymous caller stores can ever be read back — every row is
     // keyed on its author and only surfaces for them or for someone they shared
     // a vault with, and the anonymous principal owns no vaults. Refuse rather

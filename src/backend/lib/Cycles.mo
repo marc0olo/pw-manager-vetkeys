@@ -5,11 +5,11 @@ import Types "../types";
 
 /// What this canister can tell about its own ability to derive vault keys.
 ///
-/// A module rather than part of an endpoint group: the watchdog is called from
-/// every update endpoint the application owns, so it belongs to no single
-/// group. That a mixin may hold no state is what fixes the shape — state
-/// arrives as a parameter, and the thresholds are static, so they live in a
-/// module instead of as `transient let` in an actor.
+/// A module rather than part of an endpoint group: the watchdog runs on a timer
+/// the actor arms, and `get_service_health` reads the other threshold, so it
+/// belongs to no single group. State arrives as a parameter, and the
+/// thresholds are static, so they live in a module instead of as
+/// `transient let` in an actor.
 module {
   /// The balance under which the watchdog warns the operator.
   ///
@@ -56,16 +56,16 @@ module {
   /// well funded the deployment is and help only the operator, who has
   /// `icp canister status` already.
   ///
-  /// **Called from every update endpoint this canister owns**, and not from the
-  /// four the mixin contributes: `get_encrypted_vetkey` — the call that
-  /// actually fails — plus `get_vetkey_verification_key`, `set_user_rights` and
-  /// `remove_user`. A mixin's methods cannot be wrapped
-  /// (dfinity/vetkeys#443), so a session that only opens vaults and manages
-  /// sharing never ticks this. Storing a secret is the earliest thing the
-  /// canister can observe for itself.
+  /// **Run hourly by a timer** the actor arms (#80), not from the update
+  /// endpoints it used to be called from. Those were only the endpoints this
+  /// canister owns: `get_encrypted_vetkey` — the call that actually fails — is
+  /// the library's and cannot be wrapped (dfinity/vetkeys#443), so a session
+  /// that only opened vaults never ticked this. A timer ticks regardless of
+  /// who calls what. The cost is latency: a balance that crosses the threshold
+  /// is reported within the hour rather than on the next write.
   ///
-  /// Printed on the transition rather than on every write: the log holds 4 KiB
-  /// by default, so a line repeated per write would leave a buffer containing
+  /// Printed on the transition rather than on every tick: the log holds 4 KiB
+  /// by default, so a line repeated per tick would leave a buffer containing
   /// nothing but copies of itself.
   public func watchdog(state : Types.HealthState) {
     let balance = Cycles.balance();

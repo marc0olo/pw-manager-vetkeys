@@ -94,10 +94,12 @@ export function reportCycles() {
                 ` about ${Math.floor(closing / spent)} more run(s)`,
         );
       }
-      // The canister warns about its own balance on every write, into a log
-      // only its controllers can read. Surfacing it is what puts it in front of
-      // someone — and one arriving while the balance is plainly healthy means
-      // the threshold in main.mo is set too high.
+      // The canister checks its own balance hourly, on a timer, and warns into
+      // a log only its controllers can read — so a crossing this run caused may
+      // not show here until the next tick; the balance above is current.
+      // Surfacing it is what puts it in front of someone — and one arriving
+      // while the balance is plainly healthy means the threshold in
+      // lib/Cycles.mo is set too high.
       const warning = verdict();
       if (warning) {
         console.log(`\n${warning}\n  icp canister top-up backend --amount 10000000000000`);
