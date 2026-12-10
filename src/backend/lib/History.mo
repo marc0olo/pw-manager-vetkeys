@@ -37,10 +37,10 @@ import Array "mo:core/Array";
 ///
 /// ## Expiry is enforced on read, and per secret
 ///
-/// `mo:core/Timer` does not persist timers across upgrades, so a purge timer
-/// silently stops after a deploy. If "expired entries are gone" were the
-/// timer's job, the guarantee would evaporate on the next deploy. So the read
-/// paths filter by age and {@link purge} only reclaims bytes.
+/// "Expired entries are gone" must not depend on a timer having run: a timer
+/// fires late, can be starved, and is not persisted across upgrades (it has to
+/// be re-armed from an actor initialization expression). So the read paths
+/// filter by age and {@link purge} only reclaims bytes.
 ///
 /// Expiry is a property of the **secret**, not of the row. A row is
 /// unreachable once the key it belongs to has been deleted for longer than

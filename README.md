@@ -148,13 +148,15 @@ Internet Identity needs no configuration — a mainnet origin resolves to
 - No browser extension, autofill, TOTP, or attachments.
 - Sharing is by principal — you paste the other person's principal (the **My
   principal** button copies yours).
-- Expired versions are not purged on a schedule — there is no timer, because
-  Motoko timers do not survive an upgrade. A deleted secret and its history are
-  *unreachable* 90 days on, always, since the read paths filter by age. The
-  bytes are reclaimed on the next write to **that vault**, because deciding
-  what has expired needs to know which secrets are still live and that is the
-  encrypted-maps state. So a vault nobody writes to again keeps expired
-  ciphertext on disk. Unreachable, but stored.
+- Expired versions are not yet purged on a schedule. A deleted secret and its
+  history are *unreachable* 90 days on, always, since the read paths filter by
+  age — expiry never depends on a timer. The bytes are reclaimed on the next
+  write to **that vault**, because deciding what has expired needs to know
+  which secrets are still live and that is the encrypted-maps state. So a vault
+  nobody writes to again keeps expired ciphertext on disk. Unreachable, but
+  stored. A recurring purge timer would close this: timers do not persist
+  across upgrades, but one armed from an actor initialization expression is
+  re-armed on every install and upgrade.
 - Revoking access does not rotate the vault key, and the Firefox key-store purge
   is incomplete — see [design](docs/design.md#why-key-material-is-cached-at-all).
 - Some behaviour works around open issues in the vetKeys library — see
