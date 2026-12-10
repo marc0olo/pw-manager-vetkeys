@@ -153,7 +153,5 @@ Internet Identity needs no configuration — a mainnet origin resolves to
 - No browser extension, autofill, TOTP, or attachments.
 - Sharing is by principal — you paste the other person's principal (the **My
   principal** button copies yours).
-- Revoking access does not rotate the vault key, and the Firefox key-store purge
-  is incomplete — see [design](docs/design.md#why-key-material-is-cached-at-all).
 - Some behaviour works around open issues in the vetKeys library — see
   [docs/upstream.md](docs/upstream.md).

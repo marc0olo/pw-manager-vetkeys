@@ -337,7 +337,7 @@ describe("purgeKeyMaterial", () => {
     await openDatabase(keyCacheName(PRINCIPAL));
     markActive(PRINCIPAL);
 
-    // Firefox has no indexedDB.databases().
+    // A browser without indexedDB.databases(), such as Firefox before 126.
     const databases = indexedDB.databases;
     (indexedDB as { databases?: unknown }).databases = undefined;
     try {

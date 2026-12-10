@@ -150,8 +150,8 @@ function deleteDatabase(name: string): Promise<void> {
  * Delete every derived-key-material store this app owns.
  *
  * Enumerates where supported, so a store left by a principal no longer recorded
- * is still removed. `indexedDB.databases()` is **not implemented in Firefox**,
- * where this degrades to deleting the last recorded principal's store only.
+ * is still removed. A browser without `indexedDB.databases()` — Firefox before
+ * 126, for one — degrades to deleting the last recorded principal's store only.
  *
  * `held` names a store whose contents the live client has *already cleared* and
  * whose connection is still open. It is skipped, because deleting it would be

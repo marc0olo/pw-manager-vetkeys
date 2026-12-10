@@ -201,15 +201,26 @@ Persisting it is sound only because its lifetime is tied to the session's, which
 is what the purge-on-load rule above enforces, and because the store is
 namespaced per principal so one identity's keys are never served to another.
 
-Two limits worth knowing:
+The purge finds stores with `indexedDB.databases()`, so a store left behind by
+a principal no longer recorded is deleted too. Every current browser has it —
+Firefox since 126 (2024). One without it falls back to deleting the last
+recorded principal's store only.
 
-- The purge enumerates stores with `indexedDB.databases()`, which **Firefox does
-  not implement**. There it can only delete the last recorded principal's store,
-  so a store left behind by a principal no longer recorded would survive.
-- `EncryptedMaps` does not rotate a vault key when access is revoked, so a
-  revoked collaborator's cached handle stays cryptographically valid. They can no
-  longer fetch ciphertext, and cannot export the key — but caching widens the
-  window in which they hold a usable handle from "this tab" to "the idle window".
+### Revoking access
+
+**Revoking stops future reads; it cannot take back what someone already saw.**
+The canister refuses a revoked collaborator from the next call on, so they can
+no longer fetch ciphertext. What they read before — and could have copied — is
+theirs, whatever happens to the key. The remedy is the same as in any shared
+password manager: **change the passwords they could see.** 1Password's
+[offboarding guide](https://support.1password.com/offboarding/) and Bitwarden's
+[member-removal guide](https://bitwarden.com/help/remove-users/) both say
+exactly that.
+
+`EncryptedMaps` does not rotate the vault key on revocation. Rotation would add
+little here: a revoked collaborator cannot fetch the ciphertext it would protect.
+Their cached key handle stays valid until their own session ends, but without
+ciphertext it decrypts nothing new.
 
 ## Internet Identity
 
