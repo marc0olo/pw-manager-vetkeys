@@ -1,10 +1,11 @@
 # Upstream issues
 
-Some of vetVault's behaviour is shaped by open issues in
+Some of vetVault's behaviour is shaped by open issues upstream, mostly in
 [dfinity/vetkeys](https://github.com/dfinity/vetkeys) — all filed from this
-project.
+project. This file is the one place they are tracked; the roadmap (#22) links
+here rather than keeping its own copy.
 
-State checked **2026-09-11**. Treat the column as of that date rather than as
+State checked **2026-12-10**. Treat the column as of that date rather than as
 current. Three habits this table earned the hard way:
 
 - Verify a fix against the **shipped bundle** rather than the issue, since an
@@ -29,6 +30,7 @@ current. Three habits this table earned the hard way:
 | [dfinity/vetkeys#445] | open | The committed `.did` files are never checked against the canisters they describe, so the artifact the frontend declarations are generated from can drift silently. |
 | [dfinity/vetkeys#446] | open | Meta: the reports filed from this project are three clusters, not ten defects — three of them are one four-line function. Carries the sequencing constraints. |
 | [dfinity/vetkeys#447] | open | Rust: the macro generates `#[init]` and `#[post_upgrade]`, and a canister may have only one of each — so an adopter with its own state has nowhere to put its lifecycle. Split out of #443. |
+| [dfinity/icp-js-bindgen#161] | open | Candid `///` doc comments become JSDoc with a stray slash on every line, so the generated declarations carry mangled documentation — 170 lines of `backend.did.d.ts` at 0.4.0. Nothing to work around locally; it goes away on a bindgen bump that carries the fix, and 0.4.1, the latest, does not list one. |
 
 [dfinity/vetkeys#437]: https://github.com/dfinity/vetkeys/issues/437
 [dfinity/vetkeys#438]: https://github.com/dfinity/vetkeys/issues/438
@@ -40,3 +42,4 @@ current. Three habits this table earned the hard way:
 [dfinity/vetkeys#445]: https://github.com/dfinity/vetkeys/issues/445
 [dfinity/vetkeys#446]: https://github.com/dfinity/vetkeys/issues/446
 [dfinity/vetkeys#447]: https://github.com/dfinity/vetkeys/issues/447
+[dfinity/icp-js-bindgen#161]: https://github.com/dfinity/icp-js-bindgen/issues/161
