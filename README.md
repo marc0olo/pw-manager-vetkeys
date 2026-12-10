@@ -31,6 +31,16 @@ threshold key, and arrives encrypted under a transport key only the
 browser holds. Nobody — not the canister, not a node operator — sees it or the
 secrets in the clear.
 
+## Context
+
+This project was built with AI coding agents as a real-world testbed for the
+[`encrypted-maps`](https://github.com/dfinity/icskills/blob/main/skills/encrypted-maps/SKILL.md)
+and [`vetkeys`](https://github.com/dfinity/icskills/blob/main/skills/vetkeys/SKILL.md)
+agent skills and the [vetKeys libraries](https://github.com/dfinity/vetkeys)
+behind them — to stress-test both and improve them. The rough edges found
+along the way are filed upstream and tracked in
+[docs/upstream.md](docs/upstream.md).
+
 ## Features
 
 - **Internet Identity sign-in** — no account, no master password.
@@ -155,13 +165,3 @@ Internet Identity needs no configuration — a mainnet origin resolves to
   principal** button copies yours).
 - Some behaviour works around open issues in the vetKeys library — see
   [docs/upstream.md](docs/upstream.md).
-
-## Context
-
-This project was built with AI coding agents as a real-world testbed for the
-[`encrypted-maps`](https://github.com/dfinity/icskills/blob/main/skills/encrypted-maps/SKILL.md)
-and [`vetkeys`](https://github.com/dfinity/icskills/blob/main/skills/vetkeys/SKILL.md)
-agent skills and the [vetKeys libraries](https://github.com/dfinity/vetkeys)
-behind them — to stress-test both and improve them. The rough edges found
-along the way are filed upstream and tracked in
-[docs/upstream.md](docs/upstream.md).
