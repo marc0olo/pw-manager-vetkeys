@@ -6,7 +6,6 @@ import Nat64 "mo:core/Nat64";
 import Principal "mo:core/Principal";
 import Shared "../lib/vetkeys/Types";
 import Access "../lib/Access";
-import Cycles "../lib/Cycles";
 import History "../lib/History";
 import Recording "../lib/Recording";
 import Types "../types";
@@ -20,7 +19,6 @@ import Types "../types";
 mixin (
   encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
   events : Types.EventsState,
-  health : Types.HealthState,
 ) {
   /// Every recorded version of one secret, oldest first.
   ///
@@ -77,7 +75,6 @@ mixin (
     map_name : Shared.ByteBuf,
     seq : Nat64,
   ) : async Shared.Result<(), Text> {
-    Cycles.watchdog(health);
     let at = Recording.now();
     // The map key is part of the event key, so the row has to be found by
     // scanning this vault's events rather than by direct lookup. One vault's
@@ -166,7 +163,6 @@ mixin (
     map_name : Shared.ByteBuf,
     map_key : Shared.ByteBuf,
   ) : async Shared.Result<Nat, Text> {
-    Cycles.watchdog(health);
     if (Principal.compare(msg.caller, map_owner) != #equal) return #Err("unauthorized");
     let (next, cleared) = History.dropHistory(events.log, map_owner, map_name.inner, map_key.inner);
     events.log := next;

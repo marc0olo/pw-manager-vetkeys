@@ -4,7 +4,6 @@ import Array "mo:core/Array";
 import Blob "mo:core/Blob";
 import Map "mo:core/pure/Map";
 import Shared "../lib/vetkeys/Types";
-import Cycles "../lib/Cycles";
 import History "../lib/History";
 import Recording "../lib/Recording";
 import Vaults "../lib/Vaults";
@@ -17,15 +16,13 @@ import Types "../types";
 /// unchanged beside this one, which is the split dfinity/vetkeys#443 asks for:
 /// the reads needed no change and should not have had to move.
 ///
-/// Four parameters, which is this group's contract: the library instance, the
-/// event log it appends to, the registry a write is checked against, and the
-/// watchdog's flag. All four are records or immutable, because a mixin
-/// takes a `var` by value.
+/// Three parameters, which is this group's contract: the library instance, the
+/// event log it appends to, and the registry a write is checked against. All
+/// three are records or immutable, because a mixin takes a `var` by value.
 mixin (
   encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
   events : Types.EventsState,
   vaults : Types.VaultsState,
-  health : Types.HealthState,
 ) {
   public shared (msg) func insert_encrypted_value(
     map_owner : Principal,
@@ -33,8 +30,6 @@ mixin (
     map_key : Shared.ByteBuf,
     value : Shared.ByteBuf,
   ) : async Shared.Result<?Shared.ByteBuf, Text> {
-    Cycles.watchdog(health);
-
     // A vault may only come into existence through `create_vault`, which names
     // it in the same message. The library would otherwise create the map as a
     // side effect of this write, producing a vault no caller ever named — its
@@ -88,7 +83,6 @@ mixin (
     map_name : Shared.ByteBuf,
     map_key : Shared.ByteBuf,
   ) : async Shared.Result<?Shared.ByteBuf, Text> {
-    Cycles.watchdog(health);
     // The library call first: it performs the access check, and hands back the
     // value it removed. Only then is our store touched, so a caller without
     // rights leaves no trace.
@@ -113,7 +107,6 @@ mixin (
     map_owner : Principal,
     map_name : Shared.ByteBuf,
   ) : async Shared.Result<[Shared.ByteBuf], Text> {
-    Cycles.watchdog(health);
     // `removeMapValues` returns only the *keys* it removed, so the values have
     // to be read before the call — after it they are gone, and a wipe would
     // trash nothing.

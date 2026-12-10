@@ -248,3 +248,72 @@ do {
   assert rows[0].1.value == null;
   assert rows[0].1.kind == #Deleted;
 };
+
+do {
+  // The sweep reclaims exactly what `purge` would, in vaults nobody wrote to:
+  // an expired deletion goes, a live secret's old versions stay however old,
+  // and a deletion inside the window stays.
+  var store = History.empty();
+  store := add(store, vault, "gone", ?"v", T0, alice, #Deleted);
+  store := add(store, vault, "kept", ?"old version", T0, alice, #Edited);
+  store := add(store, vault, "recent", ?"v", T0 + History.RETENTION_NS, alice, #Deleted);
+  let late = T0 + History.RETENTION_NS + 1;
+
+  let (swept, next) = History.sweep(store, null, 10, func(_ : History.Vault) : (Blob -> Bool) = onlyLive "kept", late);
+  assert next == null;
+  assert History.forKey(swept, alice, vault, key "gone").size() == 0;
+  assert History.forKey(swept, alice, vault, key "kept").size() == 1;
+  assert History.forKey(swept, alice, vault, key "recent").size() == 1;
+};
+
+do {
+  // Bounded by vaults, and resumable: a limit stops the walk after that many
+  // vaults and says where it stopped; the next call carries on from there and
+  // reports the end with `null`, so the one after starts over.
+  let a = key "A";
+  let b = key "B";
+  let c = key "C";
+  var store = History.empty();
+  for (v in [a, b, c].values()) { store := add(store, v, "k", ?"v", T0, alice, #Deleted) };
+  let late = T0 + History.RETENTION_NS;
+  var asked = 0;
+  let counting = func(_ : History.Vault) : (Blob -> Bool) { asked += 1; nothingLive };
+
+  let (first, cursor) = History.sweep(store, null, 2, counting, late);
+  assert cursor == ?(alice, b);
+  assert asked == 2;
+  assert History.forKey(first, alice, a, key "k").size() == 0;
+  assert History.forKey(first, alice, b, key "k").size() == 0;
+  assert History.forKey(first, alice, c, key "k").size() == 1;
+
+  let (second, end) = History.sweep(first, cursor, 2, counting, late);
+  assert end == null;
+  // Liveness is asked once per vault visited, never for one before the cursor.
+  assert asked == 3;
+  assert History.forKey(second, alice, c, key "k").size() == 0;
+};
+
+do {
+  // Liveness is per vault: the same map key live in one vault says nothing
+  // about another.
+  var store = History.empty();
+  store := add(store, vault, "k1", ?"v", T0, alice, #Deleted);
+  store := add(store, other, "k1", ?"v", T0, alice, #Deleted);
+  let late = T0 + History.RETENTION_NS;
+  let liveInVault = func((_, mapName) : History.Vault) : (Blob -> Bool) {
+    if (Blob.compare(mapName, vault) == #equal) allLive else nothingLive;
+  };
+
+  let (swept, _) = History.sweep(store, null, 10, liveInVault, late);
+  assert History.forKey(swept, alice, vault, key "k1").size() == 1;
+  assert History.forKey(swept, alice, other, key "k1").size() == 0;
+};
+
+do {
+  // A limit of zero visits nothing and keeps the cursor where it was.
+  var store = History.empty();
+  store := add(store, vault, "k1", ?"v", T0, alice, #Deleted);
+  let (swept, cursor) = History.sweep(store, ?(alice, vault), 0, func(_ : History.Vault) : (Blob -> Bool) = nothingLive, T0 + History.RETENTION_NS);
+  assert cursor == ?(alice, vault);
+  assert History.forKey(swept, alice, vault, key "k1").size() == 1;
+};

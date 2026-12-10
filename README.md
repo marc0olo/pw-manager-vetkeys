@@ -148,14 +148,6 @@ Internet Identity needs no configuration — a mainnet origin resolves to
 - No browser extension, autofill, TOTP, or attachments.
 - Sharing is by principal — you paste the other person's principal (the **My
   principal** button copies yours).
-- Expired versions are not yet purged on a schedule. A deleted secret and its
-  history are *unreachable* 90 days on, always, since the read paths filter by
-  age — expiry never depends on a timer. The bytes are reclaimed on the next
-  write to **that vault**, because deciding what has expired needs to know
-  which secrets are still live and that is the encrypted-maps state. So a vault
-  nobody writes to again keeps expired ciphertext on disk. Unreachable, but
-  stored. A daily sweep on a timer, re-armed from an actor initialization
-  expression on every install and upgrade, is planned in #67.
 - Revoking access does not rotate the vault key, and the Firefox key-store purge
   is incomplete — see [design](docs/design.md#why-key-material-is-cached-at-all).
 - Some behaviour works around open issues in the vetKeys library — see

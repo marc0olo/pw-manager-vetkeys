@@ -76,9 +76,11 @@ and the key's price differ. The watchdog's threshold is counted in rounds of
 the checks above that cliff rather than as a multiple of the fee, for the same
 reason.
 
-The canister tries not to let you reach it: every write checks its own balance
-and logs a warning while it still works, and the replica checks surface that
-warning. Canister logs are controller-only (`icp canister logs backend`).
+The canister tries not to let you reach it: an hourly timer checks its own
+balance and logs a warning while it still works, and the replica checks surface
+that warning. Canister logs are controller-only (`icp canister logs backend`).
+Because the check is hourly, a warning can trail the run that caused it by up
+to an hour — the balance each check prints at the end is current.
 
 If a user does reach it, the app asks `get_service_health` and leads with the
 answer to the only question they have — the passwords are still there,

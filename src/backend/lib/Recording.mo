@@ -44,8 +44,8 @@ module {
   /// Append events, then reclaim this vault's expired groups.
   ///
   /// Reclamation is a side errand, not the guarantee: the read paths filter by
-  /// age, so an expired group is unreachable whether or not this has run. What
-  /// it costs to skip is bytes on disk for a vault nobody writes to.
+  /// age, so an expired group is unreachable whether or not this has run. A
+  /// vault nobody writes to is reclaimed by {@link sweep} instead.
   public func record(
     events : Types.EventsState,
     by : Principal,
@@ -61,6 +61,29 @@ module {
       events.nextSeq += 1;
     };
     events.log := History.purge(next, owner, mapName, isLive, at);
+  };
+
+  /// Reclaim expired groups in the next `limit` vaults after `after`, and say
+  /// where to carry on. The daily timer's job; see {@link History.sweep}.
+  ///
+  /// Liveness is read as the vault's **owner**, who can always read it — a
+  /// timer has no caller. A vault whose map is gone reads as nothing live,
+  /// which is right: its deletions are then judged by age alone.
+  public func sweep(
+    encryptedMaps : EncryptedMaps.EncryptedMaps<VetKeys.AccessRights>,
+    events : Types.EventsState,
+    after : ?History.Vault,
+    limit : Nat,
+  ) : ?History.Vault {
+    let (next, carryOn) = History.sweep(
+      events.log,
+      after,
+      limit,
+      func((owner, mapName) : History.Vault) : (Blob -> Bool) = liveness(encryptedMaps, owner, owner, mapName),
+      now(),
+    );
+    events.log := next;
+    carryOn;
   };
 
   /// Fingerprint of what a trash listing would return.

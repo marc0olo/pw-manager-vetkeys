@@ -4,6 +4,7 @@ import Nat64 "mo:core/Nat64";
 import Principal "mo:core/Principal";
 import Iter "mo:core/Iter";
 import Array "mo:core/Array";
+import List "mo:core/List";
 
 /// Every version of every secret, as an append-only log of events.
 ///
@@ -286,8 +287,7 @@ module {
   /// Scoped to one vault rather than sweeping the store, because deciding
   /// expiry needs to know which keys are live and that is the mixin's state.
   /// Called on the write path, where the vault being touched has its live keys
-  /// to hand; a vault nobody writes to keeps expired bytes on disk, which is
-  /// the residual case documented on the canister.
+  /// to hand; a vault nobody writes to is left to {@link sweep}.
   public func purge(
     store : Store,
     owner : Principal,
@@ -304,5 +304,94 @@ module {
         if (groupExpired(rows, isLive(key.2), now)) kept else kept.add(compareKeys, key, entry);
       },
     );
+  };
+
+  /// A vault as the sweep walks them: `(owner, mapName)`.
+  public type Vault = (Principal, Blob);
+
+  func compareVaults(a : Vault, b : Vault) : { #less; #greater; #equal } {
+    let byOwner = Principal.compare(a.0, b.0);
+    if (byOwner != #equal) byOwner else Blob.compare(a.1, b.1);
+  };
+
+  /// Reclaim expired groups in up to `limit` vaults, walking on from `after`.
+  ///
+  /// The scheduled counterpart of {@link purge}, for vaults nobody writes to.
+  /// Storage reclamation only, like `purge`: the read paths filter by age, so
+  /// how far the walk has got never decides what a caller can see.
+  ///
+  /// Bounded by vaults rather than rows because `livenessOf` is the expensive
+  /// part — it reads the vault's values from the library — and it is asked once
+  /// per vault. Expired rows are removed one by one rather than the store
+  /// rebuilt, so a sweep that finds nothing costs one walk and no writes.
+  ///
+  /// The walk starts at the beginning of the store and skips rows up to
+  /// `after`, because `mo:core/pure/Map` has no way to start an iteration at a
+  /// key. The skipped rows cost a comparison each — no liveness read, no
+  /// allocation — which is less than one {@link purge} on the write path
+  /// spends rebuilding the whole store. Seeking straight to the cursor would
+  /// take the log moving to `mo:core/Map`, whose `entriesFrom` does: a stable
+  /// state migration, worth it only if the store grows enough to show.
+  ///
+  /// Returns the store and where to carry on: the last vault visited while
+  /// more remain, `null` once the walk reached the end, so the next call
+  /// starts over.
+  public func sweep(
+    store : Store,
+    after : ?Vault,
+    limit : Nat,
+    livenessOf : Vault -> (Blob -> Bool),
+    now : Nat64,
+  ) : (Store, ?Vault) {
+    if (limit == 0) return (store, after);
+    let expired = List.empty<Key>();
+    var current : ?Vault = null;
+    var isLive : Blob -> Bool = func(_ : Blob) : Bool { false };
+    var visited = 0;
+    var more = false;
+    // The rows of one secret, which is the unit expiry is decided on.
+    let group = List.empty<(Key, Entry)>();
+    var groupKey : ?Blob = null;
+
+    func settle() {
+      if (group.isEmpty()) return;
+      let rows = group.toArray();
+      let mapKey = rows[0].0.2;
+      if (groupExpired(Array.map<(Key, Entry), (Nat64, Entry)>(rows, func(row) { (row.0.3, row.1) }), isLive(mapKey), now)) {
+        for ((key, _) in rows.values()) { expired.add(key) };
+      };
+      group.clear();
+      groupKey := null;
+    };
+
+    label walk for ((key, entry) in Map.entries(store)) {
+      let vault = (key.0, key.1);
+      let pastCursor = switch (after) {
+        case (null) { true };
+        case (?a) { compareVaults(vault, a) == #greater };
+      };
+      if (pastCursor) {
+        let sameVault = switch (current) {
+          case (null) { false };
+          case (?c) { compareVaults(vault, c) == #equal };
+        };
+        if (not sameVault) {
+          settle();
+          if (visited == limit) { more := true; break walk };
+          current := ?vault;
+          isLive := livenessOf(vault);
+          visited += 1;
+        } else if (groupKey != null and groupKey != ?key.2) {
+          settle();
+        };
+        group.add((key, entry));
+        groupKey := ?key.2;
+      };
+    };
+    settle();
+
+    var next = store;
+    for (key in expired.values()) { next := next.remove(compareKeys, key) };
+    (next, if (more) current else null);
   };
 };

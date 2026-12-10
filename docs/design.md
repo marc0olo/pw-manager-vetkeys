@@ -87,6 +87,13 @@ does; this is the reasoning behind it, for anyone changing the code.
   Removing is the owner's — **Empty trash** makes deletions unrecoverable, and
   dropping a secret's history clears the ciphertext while keeping the events,
   so pruning cannot launder the record. Time is the only other remover.
+- **Expiry is enforced on read, reclamation is separate.** A deleted secret and
+  its history are *unreachable* 90 days on, always, since the read paths filter
+  by age — no timer has to have run. The bytes are reclaimed on the next write
+  to **that vault**, and for vaults nobody writes to by a daily sweep on a timer
+  (#80). Both need to know which secrets are still live, which is the
+  encrypted-maps state, so the sweep reads each vault's values as its owner and
+  visits a fixed number of vaults per run.
 
 ## What persists in the browser, and for how long
 
