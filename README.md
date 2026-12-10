@@ -154,9 +154,8 @@ Internet Identity needs no configuration — a mainnet origin resolves to
   write to **that vault**, because deciding what has expired needs to know
   which secrets are still live and that is the encrypted-maps state. So a vault
   nobody writes to again keeps expired ciphertext on disk. Unreachable, but
-  stored. A recurring purge timer would close this: timers do not persist
-  across upgrades, but one armed from an actor initialization expression is
-  re-armed on every install and upgrade.
+  stored. A daily sweep on a timer, re-armed from an actor initialization
+  expression on every install and upgrade, is planned in #67.
 - Revoking access does not rotate the vault key, and the Firefox key-store purge
   is incomplete — see [design](docs/design.md#why-key-material-is-cached-at-all).
 - Some behaviour works around open issues in the vetKeys library — see
