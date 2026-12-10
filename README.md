@@ -8,23 +8,28 @@ Secrets are encrypted **in the browser** with [vetKeys](https://internetcomputer
 password — the vault key is derived for your Internet Identity principal.
 
 ```mermaid
-flowchart LR
-  B["Browser<br/>encrypts and decrypts"]
-  II["Internet Identity"]
-  C["backend canister<br/>ciphertext + access control"]
-  K["vetKD<br/>(threshold key on a subnet)"]
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant II as Internet Identity
+    participant C as backend canister
+    participant K as vetKD<br/>(subnet threshold key)
 
-  B -- "sign in" --> II
-  II -- "delegation for a per-app principal" --> B
-  B -- "encrypted items, sharing" --> C
-  C -- "vetkd_derive_key" --> K
-  K -- "vault key, encrypted to the browser" --> C
-  C -- "ciphertext, encrypted vault key" --> B
+    B->>II: sign in
+    II-->>B: delegation for a per-app principal
+    B->>C: get_encrypted_vetkey(owner, name, transport key)
+    Note over C: may this caller read the vault?
+    C->>K: vetkd_derive_key(owner, name, transport key)
+    K-->>C: vault key, encrypted to the transport key
+    C-->>B: encrypted vault key
+    Note over B: decrypt it with the transport secret,<br/>which never leaves the browser
+    B->>C: store and read items — ciphertext only
 ```
 
 The vault key is derived from the vault's owner and name by the subnet's
-threshold key, and arrives encrypted under a key only the browser holds. Nobody
-— not the canister, not a node operator — sees it or the secrets in the clear.
+threshold key, and arrives encrypted under a transport key only the
+browser holds. Nobody — not the canister, not a node operator — sees it or the
+secrets in the clear.
 
 ## Features
 
