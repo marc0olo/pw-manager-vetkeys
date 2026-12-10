@@ -4,9 +4,7 @@ import Array "mo:core/Array";
 import Blob "mo:core/Blob";
 import Nat64 "mo:core/Nat64";
 import Time "mo:core/Time";
-// `mo:core` exposes the instruction counter only through `countInstructions`,
-// which measures a closure rather than the message so far.
-import Prim "mo:⛔";
+import IC "mo:core/InternetComputer";
 import Digest "Digest";
 import History "History";
 import Types "../types";
@@ -82,7 +80,7 @@ module {
   ) : Bool {
     let (_, more) = History.sweep(
       events.log,
-      func() : Bool = Prim.performanceCounter(0) < SWEEP_BUDGET,
+      func() : Bool = IC.performanceCounter(0) < SWEEP_BUDGET,
       func((owner, mapName, mapKey) : History.Secret) : Bool {
         switch (encryptedMaps.getEncryptedValue(owner, (owner, mapName), mapKey)) {
           case (#ok(?_)) { true };
